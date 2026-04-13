@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel Agency</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-dark: #1a1a2e;
+            --accent-blue: #0f3460;
+            --action-green: #228b22;
+            --danger-red: #8b0000;
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            background-attachment: fixed;
+            color: var(--primary-dark);
+        }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { font-family: 'Playfair Display', serif; text-align: center; font-size: 2.5rem; margin-bottom: 10px; }
+        .stats-bar { text-align: center; margin-bottom: 30px; font-weight: 600; color: var(--accent-blue); }
+
+        .card {
+            background: var(--glass);
+            padding: 25px;
+            border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+            border-left: 8px solid var(--accent-blue);
+        }
+
+        h2 { text-transform: uppercase; font-size: 0.9rem; letter-spacing: 2px; margin-bottom: 20px; color: var(--accent-blue); border-bottom: 1px solid #ddd; padding-bottom: 10px; }
+
+        .form-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        input { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 2px; font-family: 'Montserrat', sans-serif; }
+
+        .btn { padding: 10px 20px; border-radius: 2px; cursor: pointer; font-weight: 600; font-size: 12px; text-transform: uppercase; transition: all 0.3s; border: none; }
+        .btn-main { background: var(--accent-blue); color: white; }
+        .btn-main:hover { background: #16213e; }
+        .btn-search { background: #555; color: white; }
+        .btn-reserve { background: var(--action-green); color: white; }
+        .btn-delete { background: transparent; color: var(--danger-red); border: 1px solid var(--danger-red); }
+        .btn-delete:hover { background: var(--danger-red); color: white; }
+
+        .pachet-item {
+            background: #fff; border-bottom: 1px solid #eee; padding: 15px 0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .price { color: var(--accent-blue); font-weight: 600; }
+        .controls { display: flex; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>TRAVEL MANAGEMENT SYSTEM</h1>
+    <div class="stats-bar" id="stats-display">Încărcare statistici...</div>
+
+    <div class="card">
+        <h2>Înregistrare pachet nou</h2>
+        <div class="form-row">
+            <input type="text" id="destinatie" placeholder="Destinație">
+            <input type="text" id="tara" placeholder="Țară">
+            <input type="text" id="hotel" placeholder="Cazare">
+        </div>
+        <div class="form-row">
+            <input type="number" id="pret" placeholder="Tarif (EUR)">
+            <input type="number" id="locuri" placeholder="Capacitate">
+            <button class="btn btn-main" onclick="adaugaPachet()">Salvează pachetul</button>
+        </div>
+    </div>
+
+    <div class="card" style="border-left-color: #555;">
+        <h2>Căutare destinație</h2>
+        <div class="form-row">
+            <input type="text" id="searchDest" placeholder="Introduceți destinația">
+            <button class="btn btn-search" onclick="cautaPachete()">Căutare</button>
+            <button class="btn" style="background:#eee; color:#333;" onclick="reseteaza()">Reset</button>
+        </div>
+    </div>
+
+
+    <div class="card" style="border-left-color: var(--action-green);">
+        <h2>Oferte disponibile</h2>
+        <div id="lista-pachete"></div>
+    </div>
+</div>
+
+<script>
+
+    function reseteaza() {
+        document.getElementById('searchDest').value = '';
+        incarcaPachete();
+    }
+
+    async function updateStats() {
+        const res = await fetch('/api/stats');
+        const count = await res.text();
+        document.getElementById('stats-display').innerText = `În prezent gestionăm ${count} oferte turistice`;
+    }
+
+    async function adaugaPachet() {
+        const pachet = {
+            destinatie: document.getElementById('destinatie').value,
+            tara: document.getElementById("tara").value,
+            hotelName: document.getElementById('hotel').value,
+            pret: document.getElementById('pret').value,
+            locuriDisponibile: document.getElementById('locuri').value
+        };
+        const res=await fetch('/api/add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(pachet)
+        });
+        if(!res.ok) alert ("Pachetul nu poate sa aiba pret negativ!");
+        incarcaPachete();
+        document.querySelectorAll('input').forEach(i => i.value = '');
+    }
+
+    async function cautaPachete() {
+        const d = document.getElementById('searchDest').value;
+        const res = await fetch(`/api/search?d=${d}`);
+        const date = await res.json();
+        rendereazaLista(date);
+    }
+
+    async function incarcaPachete() {
+        const res = await fetch('/api/list');
+        const date = await res.json();
+        rendereazaLista(date);
+        updateStats();
+    }
+
+    function rendereazaLista(date) {
+        const container = document.getElementById('lista-pachete');
+        container.innerHTML = date.map(p => `
+            <div class="pachet-item">
+                <div class="pachet-info">
+                    <b>${p.destinatie.toUpperCase()} (${p.tara})</b>
+                    <small>${p.hotelName} | <span class="price">${p.pret} EUR</span> | Locuri: ${p.locuriDisponibile}</small>
+                </div>
+                <div class="controls">
+                    <input type="number" id="newPrice-${p.id}" placeholder="Pret nou" style="width: 70px; padding: 5px;">
+                    <button class="btn" style="background:#ddd; color:#333; padding: 5px;" onclick="actualizeazaPret('${p.id}')">Update</button>
+                    <button class="btn btn-reserve" onclick="rezerva('${p.id}')">Rezervă</button>
+                    <button class="btn btn-delete" onclick="sterge('${p.id}')" title="Sterge">Șterge</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+
+    async function actualizeazaPret(id) {
+        const p = document.getElementById(`newPrice-${id}`).value;
+        const res= await fetch(`/api/update/${id}?p=${p}`, { method: 'PUT' });
+        if(!res.ok){
+            alert("Pretul nu poate fi negativ!!!!!");
+            return;
+        }
+        incarcaPachete();
+    }
+
+
+    async function rezerva(id) {
+        const res = await fetch('/api/book/' + id, { method: 'POST' });
+        alert(await res.text());
+        incarcaPachete();
+    }
+
+
+    async function sterge(id) {
+        if(confirm("Stergeti pachetul?")) {
+            await fetch('/api/delete/' + id, { method: 'DELETE' });
+            incarcaPachete();
+        }
+    }
+
+    window.onload = incarcaPachete;
+</script>
+</body>
+</html>

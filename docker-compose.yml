@@ -1,0 +1,22 @@
+version: '3.8'
+services:
+  # Containerul pentru baza de date
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  # Containerul pentru aplicația Spring Boot
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mongodb
+    environment:
+      - SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/agentie_turism
+
+volumes:
+  mongo-data:
